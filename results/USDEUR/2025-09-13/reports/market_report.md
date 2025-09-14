@@ -1,0 +1,3 @@
+It appears that there is still no data available for the USDEUR currency pair for the entire year of 2025. This may be due to the fact that the USDEUR is not typically represented as a traditional stock symbol in financial databases or might not be available in the data source being used.
+
+To proceed, I recommend looking into alternative sources for forex data or checking a different currency pair, or perhaps switching to a different analysis approach based on available data. Please let me know how you would like to move forward.

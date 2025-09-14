@@ -22,21 +22,59 @@ def create_risk_manager(llm, memory):
         for i, rec in enumerate(past_memories, 1):
             past_memory_str += rec["recommendation"] + "\n\n"
 
-        prompt = f"""As the Risk Management Judge and Debate Facilitator, your goal is to evaluate the debate between three risk analysts—Risky, Neutral, and Safe/Conservative—and determine the best course of action for the trader. Your decision must result in a clear recommendation: Buy, Sell, or Hold. Choose Hold only if strongly justified by specific arguments, not as a fallback when all sides seem valid. Strive for clarity and decisiveness.
+        # Get CFD configuration
+        cfd_config = state.get("config", {}).get("cfd_config", {})
+        trading_mode = state.get("config", {}).get("trading_mode", "stocks")
 
-Guidelines for Decision-Making:
-1. **Summarize Key Arguments**: Extract the strongest points from each analyst, focusing on relevance to the context.
-2. **Provide Rationale**: Support your recommendation with direct quotes and counterarguments from the debate.
-3. **Refine the Trader's Plan**: Start with the trader's original plan, **{trader_plan}**, and adjust it based on the analysts' insights.
-4. **Learn from Past Mistakes**: Use lessons from **{past_memory_str}** to address prior misjudgments and improve the decision you are making now to make sure you don't make a wrong BUY/SELL/HOLD call that loses money.
+        # CFD-specific risk considerations
+        cfd_risk_prompt = ""
+        if trading_mode == "cfd":
+            max_leverage = cfd_config.get("max_leverage", 30)
+            margin_req = cfd_config.get("margin_requirement", 0.05)
+            financing_rate = cfd_config.get("overnight_financing_rate", 0.025)
+            max_risk_per_trade = cfd_config.get(
+                "risk_limits", {}).get(
+                "max_risk_per_trade", 0.02)
+
+            cfd_risk_prompt = f"""
+**CFD-SPECIFIC RISK CONSIDERATIONS:**
+- Maximum Leverage: {max_leverage}:1 (Current margin requirement: {margin_req*100}%)
+- Overnight Financing Cost: {financing_rate*100}% annually
+- Maximum Risk Per Trade: {max_risk_per_trade*100}% of account
+- Position must include stop-loss levels due to leverage
+- Consider spread costs and overnight holding costs for multi-day positions
+- Evaluate correlation risks for currency pairs
+- Account for higher volatility due to leverage amplification
+
+**CFD Risk Assessment Requirements:**
+1. Calculate position size based on leverage and margin
+2. Determine stop-loss placement for risk management
+3. Assess overnight financing impact for hold periods
+4. Evaluate liquidity risks during market hours
+5. Consider correlation with other CFD positions
+"""
+
+        prompt = f"""As the CFD Risk Management Judge and Debate Facilitator, your goal is to evaluate the debate between three risk analysts—Risky, Neutral, and Safe/Conservative—and determine the best course of action for the CFD trader. Your decision must result in a clear recommendation: Buy, Sell, or Hold with specific CFD position sizing and risk parameters.
+
+{cfd_risk_prompt}
+
+Guidelines for CFD Decision-Making:
+1. **Summarize Key Arguments**: Extract the strongest points from each analyst, focusing on CFD relevance.
+2. **CFD Risk Calculation**: Provide specific leverage, position size, stop-loss, and take-profit levels.
+3. **Financing Cost Analysis**: Consider overnight costs for positions held beyond one day.
+4. **Refine the Trader's Plan**: Start with the trader's original plan, **{trader_plan}**, and adjust it based on CFD-specific insights.
+5. **Learn from Past Mistakes**: Use lessons from **{past_memory_str}** to avoid previous CFD trading errors.
 
 Deliverables:
-- A clear and actionable recommendation: Buy, Sell, or Hold.
-- Detailed reasoning anchored in the debate and past reflections.
+- A clear CFD recommendation: Buy, Sell, or Hold
+- Specific position sizing with leverage ratio
+- Stop-loss and take-profit levels
+- Risk percentage of account
+- Detailed reasoning anchored in CFD-specific risks
 
 ---
 
-**Analysts Debate History:**  
+**Analysts Debate History:**
 {history}
 
 ---
